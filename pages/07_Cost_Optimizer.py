@@ -1,5 +1,7 @@
 """Module 7: Rank cost opportunities and compare optimized infrastructure."""
 
+from decimal import Decimal
+
 import pandas as pd
 import streamlit as st
 
@@ -170,6 +172,8 @@ plan = build_plan(
 
 # Display the overall optimization summary.
 
+st.subheader("Optimization summary")
+
 a, b, c, d = st.columns(4)
 
 a.metric(
@@ -204,6 +208,184 @@ st.caption(
     f"${plan.monthly_savings * 12:,.2f} "
 
     "| Monthly model: 730 hours"
+)
+
+
+# Compare optimization savings against the organization's target.
+
+st.subheader("Management savings target")
+
+st.caption(
+    "Enter the organization's total monthly expenditure "
+    "before optimization for the same billing period."
+)
+
+budget = Decimal("5000")
+target_fraction = Decimal("0.15")
+
+organization_cost = Decimal(str(
+
+    st.number_input(
+        "Organization monthly expenditure (USD)",
+
+        min_value=float(plan.original_cost),
+
+        value=max(
+            5000.0,
+            float(plan.original_cost),
+        ),
+
+        step=100.0,
+
+        help=(
+            "The default $5,000 expenditure is "
+            "a hypothetical scenario, not the budget itself."
+        ),
+    )
+))
+
+
+# Calculate organization-wide expenditure and savings.
+
+organization_optimized = (
+    organization_cost
+    - plan.monthly_savings
+)
+
+required_savings = (
+    organization_cost
+    * target_fraction
+)
+
+remaining_savings = max(
+    Decimal("0"),
+
+    required_savings
+    - plan.monthly_savings,
+)
+
+organization_reduction = (
+    plan.monthly_savings
+    / organization_cost
+    * 100
+)
+
+
+# Display organization-wide financial metrics.
+
+m1, m2, m3 = st.columns(3)
+
+m1.metric(
+    "Organization budget",
+    f"${budget:,.2f}",
+)
+
+m2.metric(
+    "Organization optimized spend",
+    f"${organization_optimized:,.2f}",
+)
+
+m3.metric(
+    "Organization cost reduction",
+    f"{organization_reduction:.2f}%",
+)
+
+
+# Determine whether the 15% savings target has been reached.
+
+if remaining_savings == 0:
+
+    st.success(
+        "The modeled recommendations meet "
+        "the 15% savings target."
+    )
+
+else:
+
+    st.warning(
+        "Additional monthly savings needed to meet 15%: "
+        f"${remaining_savings:,.2f}"
+    )
+
+
+# Determine whether the optimized expenditure is within budget.
+
+budget_difference = (
+    budget - organization_optimized
+)
+
+st.write(
+
+    f"Remaining budget after optimization: "
+    f"${budget_difference:,.2f}"
+
+    if budget_difference >= 0
+
+    else f"Amount over budget after optimization: "
+    f"${-budget_difference:,.2f}"
+)
+
+st.caption(
+    "Illustrative scenario. Only combine savings with "
+    "a total that includes these same resources and "
+    "no duplicate savings from other modules."
+)
+
+
+# Prepare the management cost summary for export.
+
+summary = pd.DataFrame([{
+
+    "Scenario": "Hypothetical scope-aligned organization",
+
+    "Monthly budget (USD)": float(
+        budget
+    ),
+
+    "Original organization spend (USD)": float(
+        organization_cost
+    ),
+
+    "Modeled inventory cost (USD)": float(
+        plan.original_cost
+    ),
+
+    "Selected potential savings (USD)": float(
+        plan.monthly_savings
+    ),
+
+    "Optimized organization spend (USD)": float(
+        organization_optimized
+    ),
+
+    "Savings target (%)": 15,
+
+    "Estimated organization reduction (%)": float(
+        organization_reduction
+    ),
+
+    "Additional savings required (USD)": float(
+        remaining_savings
+    ),
+
+    "Budget remaining (USD)": float(
+        budget_difference
+    ),
+}])
+
+
+# Export the management cost summary as CSV.
+
+st.download_button(
+    "Download management cost summary",
+
+    summary.to_csv(
+        index=False
+    ).encode("utf-8"),
+
+    "management_cost_summary.csv",
+
+    "text/csv",
 )
 
 
@@ -415,6 +597,14 @@ with st.expander(
         - Commitment costs assume a 20% effective
           amortized discount. No actual purchasing
           terms or commitments are applied.
+
+        - The management savings target uses a
+          $5,000 monthly budget and a 15% cost
+          reduction objective.
+
+        - Organization-wide savings are calculated
+          using the entered total monthly expenditure
+          and the selected optimization recommendations.
 
         - The model uses illustrative rates; common
           charges, taxes, migration costs, retained
