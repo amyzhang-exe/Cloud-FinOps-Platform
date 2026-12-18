@@ -6,16 +6,18 @@ import time
 
 import requests
 
-FLOCI_URL = "http://localhost:4566"
+FLOCI_URL = "http://127.0.0.1:4566"
 
 
-def ping_floci(url: str = FLOCI_URL, timeout: float = 2.0) -> tuple[bool, str]:
+def ping_floci(url: str = FLOCI_URL, timeout: float = 0.5) -> tuple[bool, str]:
     """Ping Floci and return (is_up, status_message)."""
     for path in ("/health", "/_localstack/health", "/"):
         try:
             resp = requests.get(f"{url.rstrip('/')}{path}", timeout=timeout)
             if resp.status_code < 500:
                 return True, f"Floci is up at {url} (HTTP {resp.status_code} on {path})"
+        except requests.ConnectionError:
+            break
         except requests.RequestException:
             continue
     return False, f"Floci is not reachable at {url}"
@@ -27,7 +29,7 @@ def launch_floci() -> None:
     subprocess.run(["docker", "compose", "up", "-d"], check=True)
 
 
-def wait_for_floci(retries: int = 15, delay: float = 1.0) -> bool:
+def wait_for_floci(retries: int = 30, delay: float = 1.0) -> bool:
     """Poll Floci until it responds or retries are exhausted."""
     for attempt in range(1, retries + 1):
         is_up, msg = ping_floci()
