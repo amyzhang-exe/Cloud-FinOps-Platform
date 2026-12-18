@@ -53,4 +53,4 @@ pages = [st.Page(_home, title="Home", url_path="home", default=True)]
 for page_file in sorted((Path(__file__).resolve().parent / "pages").glob("*.py")):
     pages.append(st.Page(str(page_file)))
 
-st.navigation(pages).run()
+st.navigation(pages, expanded=True).run()

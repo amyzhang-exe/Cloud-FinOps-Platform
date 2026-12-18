@@ -21,6 +21,7 @@ def collect_recommendations(
     backup_df: pd.DataFrame,
     tag_audit_df: pd.DataFrame,
     latest_monthly_spend: float,
+    compute_spend: float | None = None,
 ) -> pd.DataFrame:
     rows = []
 
@@ -30,13 +31,26 @@ def collect_recommendations(
 
         resources, recs = build_demo_scenario()
         plan = build_plan(resources, recs)
+        excluded_ids = {"S3-01", "BACKUP-01", None}
+        m7_base = sum(
+            float(c.resource.monthly_cost)
+            for c in plan.comparison
+            if c.resource.resource_id not in excluded_ids
+        )
+        org_compute = compute_spend if compute_spend is not None else latest_monthly_spend * 0.65
+        scale = (org_compute / m7_base) if m7_base > 0 else 1.0
+
         for item in plan.ranked:
+            rid = item.recommendation.resource_id
+            sav = float(item.savings or 0.0)
+            if rid in excluded_ids or sav <= 0:
+                continue
             rows.append({
-                "source": "M7 Optimizer",
+                "source": "M7 Optimizer (scaled to org compute)",
                 "category": item.recommendation.category,
-                "resource": item.recommendation.resource_id or "Org Policy",
+                "resource": rid,
                 "recommendation": item.recommendation.action,
-                "monthly_savings": round(float(item.savings or 0.0), 2),
+                "monthly_savings": round(sav * scale, 2),
             })
     except Exception:
         rows.extend([
@@ -114,7 +128,8 @@ def build_executive_summary(
     tag_df = audit_tags(resources)
     storage_df = evaluate_storage_lifecycle(DEFAULT_STORAGE_INVENTORY)
     backup_df = evaluate_backup_retention(DEFAULT_BACKUP_INVENTORY)
-    recs_df = collect_recommendations(storage_df, backup_df, tag_df, latest_spend)
+    compute_spend = float(latest_df[latest_df["service"].isin({"EC2", "RDS", "ELB"})]["cost"].sum())
+    recs_df = collect_recommendations(storage_df, backup_df, tag_df, latest_spend, compute_spend=compute_spend)
 
     total_savings = round(float(recs_df["monthly_savings"].sum()), 2)
     savings_pct = round((total_savings / latest_spend * 100), 1) if latest_spend > 0 else 0.0
